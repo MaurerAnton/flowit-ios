@@ -93,7 +93,7 @@ struct TileView: View {
                 Rectangle()
                     .fill(scheme.emptyFillColor)
                 Rectangle()
-                    .fill(scheme.fillColor(for: field.colorEquivalent ?? .empty))
+                    .fill(scheme.fillColor(for: field.modifier.colorEquivalent ?? .empty))
                     .padding(size * 0.07)
             }
             .frame(width: size * 0.76, height: size * 0.76)
