@@ -7,7 +7,10 @@ import SwiftUI
 /// Port of `SettingsState.java` + additional useful controls (haptics, reset, about).
 struct SettingsView: View {
     @EnvironmentObject private var app: AppViewModel
+    @Environment(\.openURL) private var openURL
     @State private var showingResetConfirmation = false
+
+    private static let levelEditorURL = URL(string: "https://flowit.bytehamster.com/")!
 
     private var scheme: FlowitColorScheme { app.colorScheme }
 
@@ -88,6 +91,17 @@ struct SettingsView: View {
                         scheme: scheme,
                         identifier: "settings_tutorial_button",
                         action: { app.openTutorial() }
+                    )
+
+                    // Level Editor link (matching upstream SettingsState editorButton -> flowit.bytehamster.com)
+                    SettingsActionRow(
+                        icon: "square.grid.3x3.topleft.filled",
+                        title: "Level Editor",
+                        subtitle: "Create custom levels at flowit.bytehamster.com",
+                        trailingBadge: "Web",
+                        scheme: scheme,
+                        identifier: "settings_editor_button",
+                        action: { openURL(Self.levelEditorURL) }
                     )
 
                     // Reset progress button

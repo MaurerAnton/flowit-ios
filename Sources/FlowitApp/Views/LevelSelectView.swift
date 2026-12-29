@@ -48,33 +48,51 @@ struct LevelSelectView: View {
             .padding(.vertical, 10)
             .background(Color.white.opacity(0.65))
 
-            ScrollView {
-                LazyVGrid(columns: columns, spacing: 16) {
-                    ForEach(pack.levels) { level in
-                        let solved = app.store.isSolved(levelNumber: level.number)
-                        let perfect = app.store.isPerfect(level)
-                        let playable = app.store.isPlayable(level, catalog: app.catalog)
-                        let best = app.store.loadSteps(levelNumber: level.number)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 16) {
+                        ForEach(pack.levels) { level in
+                            let solved = app.store.isSolved(levelNumber: level.number)
+                            let perfect = app.store.isPerfect(level)
+                            let playable = app.store.isPlayable(level, catalog: app.catalog)
+                            let best = app.store.loadSteps(levelNumber: level.number)
 
-                        LevelGridTile(
-                            level: level,
-                            indexNumber: level.indexInPack + 1,
-                            solved: solved,
-                            perfect: perfect,
-                            playable: playable,
-                            bestSteps: best,
-                            scheme: scheme,
-                            onTap: {
-                                app.openLevel(level)
+                            LevelGridTile(
+                                level: level,
+                                indexNumber: level.indexInPack + 1,
+                                solved: solved,
+                                perfect: perfect,
+                                playable: playable,
+                                bestSteps: best,
+                                scheme: scheme,
+                                onTap: {
+                                    app.store.saveScrollOffset(Double(level.indexInPack), for: packID)
+                                    app.openLevel(level)
+                                }
+                            )
+                            .id(level.indexInPack)
+                            .onAppear {
+                                // Track furthest visible row index for per-pack scroll state restoration
+                                if level.indexInPack % 3 == 0 {
+                                    app.store.saveScrollOffset(Double(level.indexInPack), for: packID)
+                                }
                             }
-                        )
-                        .accessibilityIdentifier("level_cell_\(level.indexInPack)")
-                        .accessibilityLabel("Level \(level.indexInPack + 1), \(solved ? (perfect ? "optimal" : "solved") : (playable ? "available" : "locked"))")
+                            .accessibilityIdentifier("level_cell_\(level.indexInPack)")
+                            .accessibilityLabel("Level \(level.indexInPack + 1), \(solved ? (perfect ? "optimal" : "solved") : (playable ? "available" : "locked"))")
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 18)
+                    .padding(.bottom, 28)
+                }
+                .onAppear {
+                    if let saved = app.store.scrollOffset(for: packID) {
+                        let target = max(0, min(pack.size - 1, Int(saved.rounded())))
+                        if target > 0 {
+                            proxy.scrollTo(target, anchor: .top)
+                        }
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 18)
-                .padding(.bottom, 28)
             }
         }
     }

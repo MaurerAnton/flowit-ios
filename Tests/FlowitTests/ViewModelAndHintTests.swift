@@ -243,4 +243,56 @@ final class ViewModelAndHintTests: XCTestCase {
         XCTAssertEqual(stats.fiveBySixCount + stats.sixByEightCount, 58)
         XCTAssertEqual(stats.completionFraction, 1.0 / 58.0, accuracy: 0.0001)
     }
+
+    func testAnimatedWaveCancellationOnRestartPreventsFalseWin() {
+        let store = ProgressStore(storageURL: nil)
+        let catalog = LevelCatalog.builtIn
+        let recorder = RecordingSoundPlayer()
+        let easy0 = catalog.easy.level(at: 0)
+        let steps = FlowitEngine.parseSolution(easy0.solution)
+        guard let firstMove = steps.first else {
+            XCTFail("Easy level 0 must have a known solution")
+            return
+        }
+        let vm = GameViewModel(
+            level: easy0,
+            store: store,
+            catalog: catalog,
+            soundPlayer: recorder,
+            animated: true,
+            hapticEnabledProvider: { false }
+        )
+        vm.tapCell(col: firstMove.coord.col, row: firstMove.coord.row)
+        XCTAssertTrue(vm.isFilling)
+        // Restarting mid-animation must cancel pending wave timers and NOT mark the level won
+        vm.restart()
+        XCTAssertFalse(vm.isFilling)
+        XCTAssertFalse(vm.isWon)
+        XCTAssertEqual(vm.stepsUsed, 0)
+        XCTAssertFalse(store.isSolved(levelNumber: easy0.number))
+    }
+
+    func testAnimatedWaveCompletePendingAppliesRemainingWavesAndWins() {
+        let store = ProgressStore(storageURL: nil)
+        let catalog = LevelCatalog.builtIn
+        let recorder = RecordingSoundPlayer()
+        let easy0 = catalog.easy.level(at: 0)
+        let steps = FlowitEngine.parseSolution(easy0.solution)
+        XCTAssertFalse(steps.isEmpty)
+        let vm = GameViewModel(
+            level: easy0,
+            store: store,
+            catalog: catalog,
+            soundPlayer: recorder,
+            animated: true,
+            hapticEnabledProvider: { false }
+        )
+        for move in steps {
+            vm.tapCell(col: move.coord.col, row: move.coord.row)
+            vm.completePendingAnimationIfNeeded()
+        }
+        XCTAssertFalse(vm.isFilling)
+        XCTAssertTrue(vm.isWon)
+        XCTAssertTrue(store.isSolved(levelNumber: easy0.number))
+    }
 }

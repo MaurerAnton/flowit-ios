@@ -53,6 +53,10 @@ public final class GameViewModel: ObservableObject {
     private let supportsAnimation: Bool
 
     private var undoStack: [(snapshot: BoardSnapshot, steps: Int)] = []
+    private var pendingWorkItems: [DispatchWorkItem] = []
+    private var pendingPlan: FillPlan?
+    private var appliedWaveCount: Int = 0
+    private var animationGeneration: UInt64 = 0
 
     public init(
         level: Level,
@@ -104,6 +108,7 @@ public final class GameViewModel: ObservableObject {
     }
 
     public func loadLevel(_ newLevel: Level, playEntrySound: Bool = false) {
+        cancelPendingAnimation()
         if playEntrySound {
             triggerClickSound()
         }
@@ -179,47 +184,77 @@ public final class GameViewModel: ObservableObject {
         finalizeMove(plan: plan)
     }
 
-    private func playAnimatedWaves(plan: FillPlan) {
-        isFilling = true
-        let tasks = buildAnimatedCells(from: plan)
-        activeWaves = tasks
-
-        // Apply the plan immediately to the model so UI renders the filled cells with a pop animation.
-        for wave in plan.waves {
-            if wave.playsFillSound && !wave.steps.isEmpty {
-                triggerFillSound()
-            }
-            for step in wave.steps {
-                level.map[step.coord.col][step.coord.row].modifier = step.newModifier
-            }
+    private func cancelPendingAnimation() {
+        animationGeneration &+= 1
+        for item in pendingWorkItems {
+            item.cancel()
         }
-        boardRevision += 1
-
-        let maxDelay = tasks.map(\.delaySeconds).max() ?? 0.08
-        let waitSeconds = min(0.35, max(0.12, maxDelay + 0.06))
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + waitSeconds) { [weak self] in
-            guard let self else { return }
-            guard self.isFilling else { return }
-            self.activeWaves.removeAll()
-            self.finalizeMove(plan: plan)
-        }
+        pendingWorkItems.removeAll()
+        pendingPlan = nil
+        appliedWaveCount = 0
+        isFilling = false
+        activeWaves.removeAll()
     }
 
-    private func buildAnimatedCells(from plan: FillPlan) -> [AnimatedFillCell] {
+    private func applyWave(_ wave: FillWave, delaySeconds: Double) {
+        if wave.playsFillSound && !wave.steps.isEmpty {
+            triggerFillSound()
+        }
         var cells: [AnimatedFillCell] = []
+        for step in wave.steps {
+            level.map[step.coord.col][step.coord.row].modifier = step.newModifier
+            cells.append(AnimatedFillCell(
+                coord: step.coord,
+                newModifier: step.newModifier,
+                delaySeconds: delaySeconds
+            ))
+        }
+        activeWaves = cells
+        boardRevision += 1
+    }
+
+    private func playAnimatedWaves(plan: FillPlan) {
+        cancelPendingAnimation()
+        let generation = animationGeneration
+        isFilling = true
+        pendingPlan = plan
+        appliedWaveCount = 0
+
+        // Schedule each BFS/direction/bomb wave at its exact upstream cumulative delay
+        // (60ms per BFS layer, 40ms per direction step, 100ms per bomb stage).
         var elapsedMs = 0
-        for wave in plan.waves {
-            for step in wave.steps {
-                cells.append(AnimatedFillCell(
-                    coord: step.coord,
-                    newModifier: step.newModifier,
-                    delaySeconds: Double(elapsedMs) / 1000.0
-                ))
+        for (index, wave) in plan.waves.enumerated() {
+            let delaySeconds = Double(elapsedMs) / 1000.0
+            let waveIndex = index
+            if elapsedMs == 0 {
+                applyWave(wave, delaySeconds: 0.0)
+                appliedWaveCount = waveIndex + 1
+            } else {
+                let item = DispatchWorkItem { [weak self] in
+                    guard let self else { return }
+                    guard self.animationGeneration == generation, self.isFilling else { return }
+                    guard waveIndex >= self.appliedWaveCount else { return }
+                    self.applyWave(wave, delaySeconds: delaySeconds)
+                    self.appliedWaveCount = waveIndex + 1
+                }
+                pendingWorkItems.append(item)
+                DispatchQueue.main.asyncAfter(deadline: .now() + delaySeconds, execute: item)
             }
             elapsedMs += wave.delayMilliseconds
         }
-        return cells
+
+        let finishDelay = max(0.06, Double(elapsedMs) / 1000.0)
+        let finishItem = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            guard self.animationGeneration == generation, self.isFilling else { return }
+            self.pendingWorkItems.removeAll()
+            self.pendingPlan = nil
+            self.appliedWaveCount = plan.waves.count
+            self.activeWaves.removeAll()
+            self.finalizeMove(plan: plan)
+        }
+        pendingWorkItems.append(finishItem)
+        DispatchQueue.main.asyncAfter(deadline: .now() + finishDelay, execute: finishItem)
     }
 
     private func finalizeMove(plan: FillPlan) {
@@ -246,22 +281,35 @@ public final class GameViewModel: ObservableObject {
     /// Synchronously finishes any in-flight animation (useful for tests and fast UI actions).
     public func completePendingAnimationIfNeeded() {
         guard isFilling else { return }
-        activeWaves.removeAll()
-        finalizeMove(plan: FillPlan(
-            origin: lastTouchedCoord ?? GridCoord(col: 0, row: 0),
-            kind: .flood,
-            originColor: .empty,
-            rotatedFrom: nil,
-            rotatedTo: nil,
-            waves: []
-        ))
+        let plan = pendingPlan
+        let startIndex = appliedWaveCount
+        cancelPendingAnimation()
+        if let plan {
+            for idx in startIndex..<plan.waves.count {
+                let wave = plan.waves[idx]
+                if wave.playsFillSound && !wave.steps.isEmpty {
+                    triggerFillSound()
+                }
+                for step in wave.steps {
+                    level.map[step.coord.col][step.coord.row].modifier = step.newModifier
+                }
+            }
+            finalizeMove(plan: plan)
+        } else {
+            finalizeMove(plan: FillPlan(
+                origin: lastTouchedCoord ?? GridCoord(col: 0, row: 0),
+                kind: .flood,
+                originColor: .empty,
+                rotatedFrom: nil,
+                rotatedTo: nil,
+                waves: []
+            ))
+        }
     }
 
     public func restart() {
+        cancelPendingAnimation()
         isNewBest = false
-        if isFilling {
-            completePendingAnimationIfNeeded()
-        }
         if stepsUsed != 0 {
             wiggleTrigger += 1
         }
@@ -278,6 +326,7 @@ public final class GameViewModel: ObservableObject {
 
     public func undo() {
         guard canUndo, let previous = undoStack.popLast() else { return }
+        cancelPendingAnimation()
         triggerClickSound()
         level.restore(previous.snapshot)
         stepsUsed = previous.steps

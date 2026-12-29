@@ -208,8 +208,6 @@ public enum FlowitHintEngine {
             var nextFrontier: [Node] = []
 
             for node in slice {
-                let clone = cloneLevel(level)
-                clone.restore(node.snapshot)
                 for coord in interactive {
                     let probe = cloneLevel(level)
                     probe.restore(node.snapshot)
