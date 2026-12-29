@@ -1,0 +1,43 @@
+Flowit iOS - Native iOS Port
+============================
+
+This repository is a native Swift + SwiftUI + AVFoundation iOS port of Flowit
+(Flowit-Game/Flowit) by ByteHamster and Flowit contributors.
+
+Upstream Repository:
+  https://github.com/Flowit-Game/Flowit
+
+Upstream Level Data Repository (submodule pinned at commit 531089ef5154f057532d4a61093be5312666cd5f):
+  https://github.com/Flowit-Game/Levels
+
+Upstream Authors & Contributors:
+  ByteHamster <info@bytehamster.com> and Flowit contributors
+  Community level authors credited in levelsCommunity.xml
+
+Ported Upstream Commit:
+  7a190a0edcb014bfb1c8a1b9bab79992c228449f (short: 7a190a0, tag v4.4)
+  Level data submodule commit: 531089ef5154f057532d4a61093be5312666cd5f
+
+Original License:
+  GNU General Public License v3.0 only (GPL-3.0-only)
+
+Target License:
+  GNU General Public License v3.0 only (GPL-3.0-only)
+
+iOS Port Author:
+  Anton Maurer <280889559+MaurerAnton@users.noreply.github.com>
+  Repository: https://github.com/MaurerAnton/flowit-ios
+
+Sound Effects:
+  click.wav, fill.wav, and won.wav are copied verbatim from
+  app/src/main/res/raw/ of the upstream Flowit repository.
+
+Level Packs:
+  levelsEasy.xml (58 levels), levelsMedium.xml (54 levels),
+  levelsHard.xml (24 levels), and levelsCommunity.xml (58 levels) —
+  194 total levels — copied from the upstream Flowit-Game/Levels repository
+  at submodule commit 531089ef5154f057532d4a61093be5312666cd5f.
+
+This iOS port preserves all gameplay mechanics, all 194 built-in levels,
+sound effects, settings, tutorial flow, progress persistence, and color
+schemes (including colorblind scheme) in native Swift and SwiftUI.
