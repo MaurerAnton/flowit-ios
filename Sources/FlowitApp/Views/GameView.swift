@@ -36,6 +36,11 @@ struct GameView: View {
             ZStack {
                 scheme.backgroundColor.ignoresSafeArea()
 
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .accessibilityElement()
+                    .accessibilityIdentifier("game_screen")
+
                 VStack(spacing: 0) {
                     gameHeaderBar(scheme: scheme)
                         .frame(height: topBarHeight)
@@ -65,7 +70,6 @@ struct GameView: View {
                 }
             }
         }
-        .accessibilityIdentifier("game_screen")
     }
 
     // MARK: - Header Bar (port of GameState top bar)
@@ -224,6 +228,11 @@ struct GameView: View {
 
     private var winOverlay: some View {
         VStack(spacing: 14) {
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityIdentifier("game_win_dialog")
+
             HStack(spacing: 8) {
                 Image(systemName: vm.isOptimalSolved ? "star.circle.fill" : "checkmark.circle.fill")
                     .font(.system(size: 32, weight: .bold))
@@ -305,13 +314,16 @@ struct GameView: View {
                 .shadow(color: Color.black.opacity(0.22), radius: 16, x: 0, y: 8)
         )
         .padding(16)
-        .accessibilityIdentifier("game_win_dialog")
     }
 
     // MARK: - Locked Overlay
 
     private var lockedOverlay: some View {
         VStack(spacing: 12) {
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityIdentifier("game_locked_overlay")
             Image(systemName: "lock.fill")
                 .font(.system(size: 34, weight: .bold))
                 .foregroundColor(scheme.accentColor)
@@ -343,7 +355,6 @@ struct GameView: View {
                 .fill(Color.white.opacity(0.95))
                 .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 6)
         )
-        .accessibilityIdentifier("game_locked_overlay")
     }
 }
 

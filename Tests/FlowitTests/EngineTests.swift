@@ -63,13 +63,13 @@ final class EngineTests: XCTestCase {
     // MARK: - Flood Filler
 
     func testFloodFillerForwardConnectedEmptyCells() {
-        // 3x3 (padded to 5x6) board: blue flood at (1,1), connected white cells around it
+        // 5x6 board: blue flood at (2,1) connected to white cells across cols 2..4
         let level = Level(
             indexInPack: 0,
             number: 9001,
             packID: .easy,
-            color: "bbb000 bbb000 bbb000 000000 000000 000000",
-            modifier: "XXX000 XXXF00 XXXXXX XXXXXX XXXXXX XXXXXX",
+            color: "bbb00 bbb00 bbb00 bbb00 bbb00 00000",
+            modifier: "XX000 XXF00 XXXX0 XXXX0 XXXX0 XXXXX",
             optimalSteps: 1
         )
         let result = FlowitEngine.applyMove(on: level, col: 2, row: 1)
@@ -77,37 +77,19 @@ final class EngineTests: XCTestCase {
             return XCTFail("Expected flood move to execute")
         }
         XCTAssertEqual(plan.kind, .flood)
-        // Connected empties: (2,0), (3,0), (4,0), (3,1), (4,1), (3,2), (4,2), (3,3), (4,3), (3,4), (4,4), (3,5), (4,5)
-        XCTAssertEqual(level.fieldAt(3, 0).modifier, .blue)
+        // Connected empties: (2,0), (3,0), (4,0), (3,1), (4,1), (4,2), (4,3), (4,4)
+        XCTAssertEqual(level.fieldAt(2, 0).modifier, .blue)
+        XCTAssertEqual(level.fieldAt(4, 0).modifier, .blue)
         XCTAssertEqual(level.fieldAt(4, 1).modifier, .blue)
-        XCTAssertEqual(level.fieldAt(4, 5).modifier, .blue)
+        XCTAssertEqual(level.fieldAt(4, 4).modifier, .blue)
         // Transparent walls untouched
         XCTAssertEqual(level.fieldAt(0, 0).modifier, .transparent)
+        XCTAssertEqual(level.fieldAt(1, 1).modifier, .transparent)
+        XCTAssertEqual(level.fieldAt(3, 3).modifier, .transparent)
     }
 
     func testFloodFillerReverseFallbackWhenNoEmptyCells() {
-        // 2x2 blue region surrounded by transparent walls; tapping Flood takes back blue -> EMPTY
-        let level = Level(
-            indexInPack: 0,
-            number: 9002,
-            packID: .easy,
-            color: "bb000 b0000 00000 00000 00000 00000",
-            modifier: "bF0XX b000X 00XXX XXXXX XXXXX XXXXX",
-            optimalSteps: 1
-        )
-        // Wait: make 2x2 all blue with transparent boundary so no empty neighbors exist.
-        let enclosed = Level(
-            indexInPack: 0,
-            number: 9002,
-            packID: .easy,
-            color: "bb000 bb000 00000 00000 00000 00000",
-            modifier: "bFX0X bF0XX XXXXX 0XXXX XXXXX XXXXX",
-            optimalSteps: 1
-        )
-        // Ensure transparent wall around the 2x2 block
-        // Row 0: b(0,0)=X, b(1,0)=0? Let's construct clean 5x6 with 2x2 blue at cols 0..1, rows 0..1, walls at (2,0),(0,1)?
-        // Simpler: flood origin at (0,0) is BLUE; EMPTY neighbors exist at (1,0),(0,1),(1,1) -> forward fills them.
-        // To test reverse fallback: fill all non-wall neighbors with BLUE beforehand.
+        // All non-wall neighbors are already BLUE; tapping flood at (1,0) takes back (0,0) BLUE -> EMPTY.
         let allBlue = Level(
             indexInPack: 0,
             number: 9003,
@@ -116,8 +98,6 @@ final class EngineTests: XCTestCase {
             modifier: "bFXXX bXXXX XXXXX XXXXX XXXXX XXXXX",
             optimalSteps: 1
         )
-        _ = level
-        _ = enclosed
         // Trigger flood at (1,0): its neighbors are (0,0)=blue, (2,0)=transparent, (1,1)=transparent -> no EMPTY neighbors.
         // Pass 1 finds nothing; Pass 2 takes back connected BLUE cells (0,0) to EMPTY!
         let res = FlowitEngine.applyMove(on: allBlue, col: 1, row: 0)
@@ -130,12 +110,12 @@ final class EngineTests: XCTestCase {
     }
 
     func testDirectionalFillerForwardAndReverse() {
-        // 5x6 board with column 0 empty white cells and UP fill at (0,5)
+        // 5x6 board with column 0 empty white cells and UP fill at (0,5) with BLUE color
         let level = Level(
             indexInPack: 0,
             number: 9004,
             packID: .easy,
-            color: "b0000 b0000 b0000 b0000 b0000 00000",
+            color: "b0000 b0000 b0000 b0000 b0000 b0000",
             modifier: "0XXXX 0XXXX 0XXXX 0XXXX 0XXXX UXXXX",
             optimalSteps: 1
         )
@@ -166,9 +146,9 @@ final class EngineTests: XCTestCase {
             indexInPack: 0,
             number: 9005,
             packID: .easy,
-            color: "r0000 00000 00000 0g000 00000 00000",
-            modifier: "RXXXX XXXXX XXXXX DXXXX XXXXX XXXXX",
-            optimalSteps: 2
+            color: "r0000 00000 00000 0g000 0g000 0g00o",
+            modifier: "R0000 XXXXX XXXXX 0D000 00000 X000L",
+            optimalSteps: 3
         )
         let resRight = FlowitEngine.applyMove(on: level, col: 0, row: 0)
         guard case .executed(let p1, _) = resRight else {
@@ -180,14 +160,26 @@ final class EngineTests: XCTestCase {
             XCTAssertEqual(level.fieldAt(c, 0).modifier, .red)
         }
 
-        let resDown = FlowitEngine.applyMove(on: level, col: 0, row: 3)
+        let resDown = FlowitEngine.applyMove(on: level, col: 1, row: 3)
         guard case .executed(let p2, _) = resDown else {
             return XCTFail("Expected down fill")
         }
         XCTAssertEqual(p2.kind, .direction(dx: 0, dy: 1))
         XCTAssertEqual(p2.waves.count, 2)
-        XCTAssertEqual(level.fieldAt(0, 4).modifier, .green)
-        XCTAssertEqual(level.fieldAt(0, 5).modifier, .green)
+        XCTAssertEqual(level.fieldAt(1, 4).modifier, .green)
+        XCTAssertEqual(level.fieldAt(1, 5).modifier, .green)
+
+        let resLeft = FlowitEngine.applyMove(on: level, col: 4, row: 5)
+        guard case .executed(let p3, _) = resLeft else {
+            return XCTFail("Expected left fill")
+        }
+        XCTAssertEqual(p3.kind, .direction(dx: -1, dy: 0))
+        XCTAssertEqual(p3.waves.count, 2)
+        XCTAssertEqual(level.fieldAt(3, 5).modifier, .orange)
+        XCTAssertEqual(level.fieldAt(2, 5).modifier, .orange)
+        // Stops before green at (1,5) and transparent wall at (0,5)
+        XCTAssertEqual(level.fieldAt(1, 5).modifier, .green)
+        XCTAssertEqual(level.fieldAt(0, 5).modifier, .transparent)
     }
 
     func testBombFiller3x3AndSkipsTransparent() {
@@ -226,12 +218,13 @@ final class EngineTests: XCTestCase {
             number: 9007,
             packID: .easy,
             color: "rrrrr rrrrr rrrrr rrrrr rrrrr rrrrr",
-            modifier: "XXXXX X0XXX X0B0X X000X XXXXX XXXXX",
+            modifier: "XXXXX XXX0X X0B0X X000X XXXXX XXXXX",
             optimalSteps: 1
         )
         FlowitEngine.applyMove(on: level, col: 2, row: 2)
-        // (1,1) was transparent wall inside 3x3 and must remain transparent
+        // (1,1) and (2,1) were transparent walls inside 3x3 and must remain transparent
         XCTAssertEqual(level.fieldAt(1, 1).modifier, .transparent)
+        XCTAssertEqual(level.fieldAt(2, 1).modifier, .transparent)
         // Non-wall neighbors filled red
         XCTAssertEqual(level.fieldAt(2, 2).modifier, .red)
         XCTAssertEqual(level.fieldAt(3, 1).modifier, .red)
@@ -245,8 +238,8 @@ final class EngineTests: XCTestCase {
             indexInPack: 0,
             number: 9008,
             packID: .easy,
-            color: "0g000 0g000 0g000 00000 00000 00000",
-            modifier: "XXXXX X0XXX X0wXX XXXXX XXXXX XXXXX",
+            color: "00g00 00g00 00g00 00000 00000 00000",
+            modifier: "XX0XX XX0XX XXwXX XXXXX XXXXX XXXXX",
             optimalSteps: 1
         )
         let res = FlowitEngine.applyMove(on: level, col: 2, row: 2)

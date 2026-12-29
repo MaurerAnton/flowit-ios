@@ -58,8 +58,7 @@ public enum FlowitHintEngine {
         let steps = FlowitEngine.parseSolution(level.solution)
         guard !steps.isEmpty else { return nil }
 
-        let clone = cloneLevel(level)
-        clone.reset()
+        let clone = cloneFromOriginal(level)
 
         for (idx, step) in steps.enumerated() {
             // Check if current live board matches clone board before this step.
@@ -76,6 +75,28 @@ public enum FlowitHintEngine {
             }
         }
         return nil
+    }
+
+    private static func cloneFromOriginal(_ level: Level) -> Level {
+        var colorRows = [Character]()
+        var modRows = [Character]()
+        for row in 0..<level.height {
+            for col in 0..<level.width {
+                let f = level.originalMap[col][row]
+                colorRows.append(encodeColor(f.color))
+                modRows.append(encodeModifier(f.modifier))
+            }
+        }
+        return Level(
+            indexInPack: level.indexInPack,
+            number: level.number,
+            packID: level.packID,
+            color: String(colorRows),
+            modifier: String(modRows),
+            optimalSteps: level.optimalSteps,
+            solution: level.solution,
+            author: level.author
+        )
     }
 
     private static func cloneLevel(_ level: Level) -> Level {
