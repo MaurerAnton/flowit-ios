@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Flowit iOS - Port of Flowit-Game/Flowit (GPL-3.0-only)
 
+import Combine
 import Foundation
 
 /// Persisted level completion & best-step state, mirroring upstream `playedState` SharedPreferences.

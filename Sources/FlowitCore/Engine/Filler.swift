@@ -22,13 +22,17 @@ public enum FillKind: Equatable, Codable, Sendable {
     public var stepDelayMilliseconds: Int {
         switch self {
         case .flood:
-            return 60
+            return FillKind.floodDelayMilliseconds
         case .bomb:
-            return 100
+            return FillKind.bombDelayMilliseconds
         case .direction:
-            return 40
+            return FillKind.directionDelayMilliseconds
         }
     }
+
+    public static let floodDelayMilliseconds = 60
+    public static let bombDelayMilliseconds = 100
+    public static let directionDelayMilliseconds = 40
 }
 
 public struct FillStep: Equatable, Codable, Sendable {
@@ -138,7 +142,7 @@ public enum FillerPlanner {
         let originColor = originField.color
         let rotatedFrom: Modifier?
         let rotatedTo: Modifier?
-        if originModifier.isRotating() {
+        if originModifier.isRotating {
             rotatedFrom = originModifier
             let next = originModifier.rotate()
             rotatedTo = next
@@ -206,7 +210,7 @@ public enum FillerPlanner {
         // Pass 1: EMPTY -> targetModifier
         var pass1Waves: [FillWave] = []
         var somethingFilled = false
-        var visited = Array(repeating: Array(repeating: false, width: height), count: width)
+        var visited = Array(repeating: Array(repeating: false, count: height), count: width)
         var queue: [(col: Int, row: Int, distance: Int)] = [(originCol, originRow, 0)]
         var head = 0
         visited[originCol][originRow] = true
@@ -262,7 +266,7 @@ public enum FillerPlanner {
 
         // Pass 2: targetModifier -> EMPTY
         var pass2Waves: [FillWave] = []
-        visited = Array(repeating: Array(repeating: false, width: height), count: width)
+        visited = Array(repeating: Array(repeating: false, count: height), count: width)
         queue = [(originCol, originRow, 0)]
         head = 0
         visited[originCol][originRow] = true
@@ -325,7 +329,7 @@ public enum FillerPlanner {
         dy: Int,
         targetModifier: Modifier
     ) -> [FillWave] {
-        let delay = FillKind.direction.stepDelayMilliseconds
+        let delay = FillKind.directionDelayMilliseconds
 
         func runPass(from: Modifier, to: Modifier) -> (waves: [FillWave], filled: Bool) {
             var x = originCol + dx

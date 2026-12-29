@@ -197,11 +197,10 @@ public final class GameViewModel: ObservableObject {
 
         let maxDelay = tasks.map(\.delaySeconds).max() ?? 0.08
         let waitSeconds = min(0.35, max(0.12, maxDelay + 0.06))
-        let nanoseconds = UInt64(waitSeconds * 1_000_000_000)
 
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: nanoseconds)
+        DispatchQueue.main.asyncAfter(deadline: .now() + waitSeconds) { [weak self] in
             guard let self else { return }
+            guard self.isFilling else { return }
             self.activeWaves.removeAll()
             self.finalizeMove(plan: plan)
         }
