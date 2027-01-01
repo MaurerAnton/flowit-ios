@@ -1,0 +1,24 @@
+{
+  "name": "Flowit",
+  "short_name": "Flowit",
+  "description": "194-level color-filling logic puzzle game with modifiers, hints, undo, and optimal solutions.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#EEEEEE",
+  "theme_color": "#488DD4",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
